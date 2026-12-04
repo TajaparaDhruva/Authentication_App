@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import {View,Text,TextInput,TouchableOpacity,StyleSheet,Alert,ActivityIndicator,} from "react-native";
 
 import { router } from "expo-router";
-import { loginUser } from "../utils/auth";
+import { loginUser } from "./utils/auth";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -26,7 +26,7 @@ export default function Login() {
       );
 
       if (result.success) {
-        router.replace("/home");
+        router.replace("/(tabs)/home");
       } else {
         Alert.alert("Login Failed", result.message);
       }
