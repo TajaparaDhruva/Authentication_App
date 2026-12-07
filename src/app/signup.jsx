@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import  {View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator,} from "react-native";
+import  {View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator,} from "react-native";
 
 import { router } from "expo-router";
 import { signupUser } from "./utils/auth";
@@ -10,7 +10,6 @@ export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -20,7 +19,7 @@ export default function Signup() {
       Alert.alert("Error", "All fields are required.");
       return;
     }
-
+    
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailPattern.test(email.trim())) {
