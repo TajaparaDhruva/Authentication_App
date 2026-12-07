@@ -1,20 +1,27 @@
+
 import React, { useEffect, useState } from "react";
-import {View,Text,TouchableOpacity,StyleSheet,Alert,ActivityIndicator,ScrollView,} from "react-native";
+
+import {View,Text,TouchableOpacity,StyleSheet,Alert,ActivityIndicator,ScrollView,Platform,} from "react-native";
 
 import * as LocalAuthentication from "expo-local-authentication";
 
 import { router } from "expo-router";
-import { getLoggedInUser, logoutUser } from "../utils/auth";
+
+import {
+  getLoggedInUser,
+  logoutUser,
+} from "../utils/auth";
 
 export default function Home() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
   const [biometricTypes, setBiometricTypes] = useState([]);
   const [securityLevel, setSecurityLevel] = useState("");
   const [biometricMessage, setBiometricMessage] = useState("");
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [authenticating, setAuthenticating] = useState(false);
 
   const checkUser = async () => {
     try {
@@ -34,24 +41,26 @@ export default function Home() {
 
   const checkBiometricSupport = async () => {
     try {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const hasHardware =
+        await LocalAuthentication.hasHardwareAsync();
 
       setBiometricAvailable(hasHardware);
 
       if (!hasHardware) {
         setBiometricMessage(
-          "Biometric hardware is not available on this device.",
+          "Biometric hardware is not available on this device."
         );
         return;
       }
 
-      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      const isEnrolled =
+        await LocalAuthentication.isEnrolledAsync();
 
       setBiometricEnrolled(isEnrolled);
 
       if (!isEnrolled) {
         setBiometricMessage(
-          "Please enroll your fingerprint or face in device settings.",
+          "Please enroll your fingerprint or face in device settings."
         );
         return;
       }
@@ -61,13 +70,18 @@ export default function Home() {
 
       setBiometricTypes(types);
 
-      const level = await LocalAuthentication.getEnrolledLevelAsync();
+      const level =
+        await LocalAuthentication.getEnrolledLevelAsync();
 
       setSecurityLevel(level);
 
-      setBiometricMessage("Biometric authentication is ready.");
+      setBiometricMessage(
+        "Biometric authentication is ready."
+      );
     } catch (error) {
-      setBiometricMessage("Unable to check biometric authentication.");
+      setBiometricMessage(
+        "Unable to check biometric authentication."
+      );
     }
   };
 
@@ -76,45 +90,139 @@ export default function Home() {
     checkBiometricSupport();
   }, []);
 
-  const handleLogout = () => {
-    Alert.alert("Logout", "Are you sure you want to logout?", [
-      {
-        text: "Cancel",
-        style: "cancel",
-      },
-      {
-        text: "Logout",
-        style: "destructive",
-        onPress: async () => {
-          await logoutUser();
-          router.replace("/login");
-        },
-      },
-    ]);
+  const getBiometricNames = () => {
+    return biometricTypes
+      .map((type) => {
+        if (
+          type ===
+          LocalAuthentication.AuthenticationType.FINGERPRINT
+        ) {
+          return "Fingerprint";
+        }
+
+        if (
+          type ===
+          LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION
+        ) {
+          return "Face Recognition";
+        }
+
+        if (
+          type ===
+          LocalAuthentication.AuthenticationType.IRIS
+        ) {
+          return "Iris";
+        }
+
+        return null;
+      })
+      .filter(Boolean)
+      .join(", ") || "Not available";
   };
 
-  const getBiometricNames = () => {
-    return (
-      biometricTypes
-        .map((type) => {
-          if (type === LocalAuthentication.AuthenticationType.FINGERPRINT) {
-            return "Fingerprint";
-          }
+  const handleUnlock = async () => {
+    if (!biometricAvailable) {
+      Alert.alert(
+        "Unavailable",
+        "Biometric hardware is not available on this device."
+      );
+      return;
+    }
 
-          if (
-            type === LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION
-          ) {
-            return "Face Recognition";
-          }
+    if (!biometricEnrolled) {
+      Alert.alert(
+        "Biometric Not Enrolled",
+        "Please register your fingerprint or face in device settings."
+      );
+      return;
+    }
 
-          if (type === LocalAuthentication.AuthenticationType.IRIS) {
-            return "Iris";
-          }
+    try {
+      setAuthenticating(true);
 
-          return null;
-        })
-        .filter(Boolean)
-        .join(", ") || "Not available"
+      const result =
+        await LocalAuthentication.authenticateAsync({
+          promptMessage: "Unlock your confidential data",
+          cancelLabel: "Cancel",
+
+          disableDeviceFallback: false,
+        });
+
+      if (result.success) {
+        setIsUnlocked(true);
+
+        Alert.alert(
+          "Success",
+          "Your confidential data is now unlocked."
+        );
+      } else {
+        setIsUnlocked(false);
+
+        if (
+          result.error === "user_cancel" ||
+          result.error === "system_cancel" ||
+          result.error === "app_cancel"
+        ) {
+          Alert.alert(
+            "Cancelled",
+            "Authentication was cancelled. Your data remains locked."
+          );
+        } else if (
+          result.error === "missing_usage_description"
+        ) {
+          Alert.alert(
+            "Face ID Permission Missing",
+            "iOS requires the Face ID usage description in the native app. Face ID is not supported in Expo Go. You can test biometric authentication on Android."
+          );
+        } else {
+          Alert.alert(
+            "Authentication Failed",
+            `Error: ${result.error}\nYour data remains locked.`
+          );
+        }
+      }
+    } catch (error) {
+      setIsUnlocked(false);
+
+      Alert.alert(
+        "Authentication Error",
+        "Unable to complete biometric authentication."
+      );
+    } finally {
+      setAuthenticating(false);
+    }
+  };
+
+  const handleLock = () => {
+    setIsUnlocked(false);
+
+    Alert.alert(
+      "Data Locked",
+      "Your confidential information is hidden again."
+    );
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Logout",
+      "Are you sure you want to logout?",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Logout",
+          style: "destructive",
+          onPress: async () => {
+            setIsUnlocked(false);
+
+            await logoutUser();
+
+            router.replace("/login");
+          },
+        },
+      ]
     );
   };
 
@@ -133,51 +241,137 @@ export default function Home() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.card}>
-        <Text style={styles.welcome}>Welcome Back!</Text>
+        <Text style={styles.welcome}>
+          Welcome Back!
+        </Text>
 
-        <Text style={styles.name}>{user.name}</Text>
+        <Text style={styles.name}>
+          {user.name}
+        </Text>
 
-        <Text style={styles.label}>Your Email Address</Text>
+        <Text style={styles.label}>
+          Your Email Address
+        </Text>
 
-        <Text style={styles.email}>{user.email}</Text>
+        <Text style={styles.email}>
+          {user.email}
+        </Text>
 
         <Text style={styles.message}>
           You have successfully logged in to your account.
         </Text>
+      </View> 
+
+      <View style={styles.dataCard}>
+        <View style={styles.dataHeader}>
+          <Text style={styles.sectionTitle}>
+            My Confidential Data
+          </Text>
+
+          <Text
+            style={[
+              styles.status,
+              {
+                color: isUnlocked ? "#15803D" : "#DC2626",
+              },
+            ]}
+          >
+            {isUnlocked ? "UNLOCKED" : "LOCKED"}
+          </Text>
+        </View>
+
+        {!isUnlocked ? (
+          <View style={styles.lockedBox}>
+            <Text style={styles.lockIcon}>
+              🔒
+            </Text>
+
+            <Text style={styles.lockedTitle}>
+              Your Data is Protected
+            </Text>
+
+            <Text style={styles.lockedMessage}>
+              Authenticate using your fingerprint or face
+              to view your confidential information.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.detailsBox}>
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>
+                Account Number
+              </Text>
+
+              <Text style={styles.detailValue}>
+                1234 5678 9012
+              </Text>
+            </View>
+
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>
+                Account Balance
+              </Text>
+
+              <Text style={styles.detailValue}>
+                ₹25,000.00
+              </Text>
+            </View>
+
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>
+                Registered Mobile Number
+              </Text>
+
+              <Text style={styles.detailValue}>
+                +91 98765 43210
+              </Text>
+            </View>
+
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>
+                Personal Notes
+              </Text>
+
+              <Text style={styles.detailValue}>
+                This is my private personal information.
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {!isUnlocked ? (
+          <TouchableOpacity
+            style={styles.unlockButton}
+            onPress={handleUnlock}
+            disabled={authenticating}
+          >
+            {authenticating ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.buttonText}>
+                🔓 Unlock My Data
+              </Text>
+            )}
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={styles.lockButton}
+            onPress={handleLock}
+          >
+            <Text style={styles.buttonText}>
+              🔒 Lock My Data
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      <View style={styles.biometricCard}>
-        <Text style={styles.sectionTitle}>Biometric Authentication</Text>
-
-        <Text style={styles.info}>
-          Hardware Available: {biometricAvailable ? "Yes" : "No"}
+      <TouchableOpacity
+        style={styles.logoutButton}
+        onPress={handleLogout}
+      >
+        <Text style={styles.buttonText}>
+          Logout
         </Text>
-
-        <Text style={styles.info}>
-          Biometric Enrolled: {biometricEnrolled ? "Yes" : "No"}
-        </Text>
-
-        <Text style={styles.info}>Supported Types: {getBiometricNames()}</Text>
-
-        <Text style={styles.info}>
-          Security Level: {securityLevel || "Not available"}
-        </Text>
-
-        <Text
-          style={[
-            styles.biometricMessage,
-            {
-              color:
-                biometricAvailable && biometricEnrolled ? "#15803D" : "#DC2626",
-            },
-          ]}
-        >
-          {biometricMessage}
-        </Text>
-      </View>
-
-      <TouchableOpacity style={styles.button} onPress={handleLogout}>
-        <Text style={styles.buttonText}>Logout</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -191,7 +385,6 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
     padding: 22,
   },
 
@@ -248,7 +441,6 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: "800",
     color: "#111",
-    marginBottom: 5,
   },
 
   info: {
@@ -262,14 +454,106 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
 
-  button: {
-    width: "100%",
+  iosNote: {
+    fontSize: 12,
+    color: "#777",
+    lineHeight: 19,
+  },
+
+  dataCard: {
+    backgroundColor: "white",
+    padding: 20,
+    borderRadius: 15,
+    marginTop: 20,
+    elevation: 3,
+  },
+
+  dataHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+
+  status: {
+    fontSize: 12,
+    fontWeight: "800",
+  },
+
+  lockedBox: {
+    backgroundColor: "#F5F5F5",
+    padding: 25,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+
+  lockIcon: {
+    fontSize: 40,
+  },
+
+  lockedTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#111",
+    marginTop: 12,
+  },
+
+  lockedMessage: {
+    fontSize: 13,
+    color: "#777",
+    textAlign: "center",
+    marginTop: 10,
+    lineHeight: 21,
+  },
+
+  detailsBox: {
+    backgroundColor: "#F5F5F5",
+    padding: 15,
+    borderRadius: 12,
+  },
+
+  detailItem: {
+    marginBottom: 18,
+  },
+
+  detailLabel: {
+    fontSize: 13,
+    color: "#888",
+    marginBottom: 6,
+  },
+
+  detailValue: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111",
+  },
+
+  unlockButton: {
     height: 55,
     backgroundColor: "#111",
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 25,
+    marginTop: 20,
+  },
+
+  lockButton: {
+    height: 55,
+    backgroundColor: "#DC2626",
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 20,
+  },
+
+  logoutButton: {
+    height: 55,
+    backgroundColor: "#444",
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 20,
+    marginBottom: 20,
   },
 
   buttonText: {
