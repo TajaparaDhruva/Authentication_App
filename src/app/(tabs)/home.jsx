@@ -1,11 +1,7 @@
-
-import React, { useEffect, useState } from "react";
-
+import React, {useEffect,useState,useCallback,} from "react";
 import {View,Text,TouchableOpacity,StyleSheet,Alert,ActivityIndicator,ScrollView,Platform,} from "react-native";
-
 import * as LocalAuthentication from "expo-local-authentication";
-
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import {
   getLoggedInUser,
@@ -84,6 +80,14 @@ export default function Home() {
       );
     }
   };
+
+useFocusEffect(
+  useCallback(() => {
+    return () => {
+      setIsUnlocked(false);
+    };
+  }, [])
+);
 
   useEffect(() => {
     checkUser();
