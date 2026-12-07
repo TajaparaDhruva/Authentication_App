@@ -1,6 +1,6 @@
-
 import React, { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ActivityIndicator,} from "react-native";
+import {View,Text,TouchableOpacity,StyleSheet,Alert,ActivityIndicator,ScrollView,} from "react-native";
+
 import * as LocalAuthentication from "expo-local-authentication";
 
 import { router } from "expo-router";
@@ -9,46 +9,112 @@ import { getLoggedInUser, logoutUser } from "../utils/auth";
 export default function Home() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
   const [biometricAvailable, setBiometricAvailable] = useState(false);
-const [biometricEnrolled, setBiometricEnrolled] = useState(false);
-const [biometricTypes, setBiometricTypes] = useState([]);
-const [securityLevel, setSecurityLevel] = useState("");
-const [biometricMessage, setBiometricMessage] = useState("");
+  const [biometricEnrolled, setBiometricEnrolled] = useState(false);
+  const [biometricTypes, setBiometricTypes] = useState([]);
+  const [securityLevel, setSecurityLevel] = useState("");
+  const [biometricMessage, setBiometricMessage] = useState("");
+
+  const checkUser = async () => {
+    try {
+      const loggedInUser = await getLoggedInUser();
+
+      if (loggedInUser) {
+        setUser(loggedInUser);
+      } else {
+        router.replace("/login");
+      }
+    } catch (error) {
+      router.replace("/login");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const checkBiometricSupport = async () => {
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+
+      setBiometricAvailable(hasHardware);
+
+      if (!hasHardware) {
+        setBiometricMessage(
+          "Biometric hardware is not available on this device.",
+        );
+        return;
+      }
+
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+
+      setBiometricEnrolled(isEnrolled);
+
+      if (!isEnrolled) {
+        setBiometricMessage(
+          "Please enroll your fingerprint or face in device settings.",
+        );
+        return;
+      }
+
+      const types =
+        await LocalAuthentication.supportedAuthenticationTypesAsync();
+
+      setBiometricTypes(types);
+
+      const level = await LocalAuthentication.getEnrolledLevelAsync();
+
+      setSecurityLevel(level);
+
+      setBiometricMessage("Biometric authentication is ready.");
+    } catch (error) {
+      setBiometricMessage("Unable to check biometric authentication.");
+    }
+  };
 
   useEffect(() => {
     checkUser();
+    checkBiometricSupport();
   }, []);
 
-  const checkUser = async () => {
-    const loggedInUser = await getLoggedInUser();
-
-    if (loggedInUser) {
-      setUser(loggedInUser);
-    } else {
-      router.replace("/login");
-    }
-
-    setLoading(false);
+  const handleLogout = () => {
+    Alert.alert("Logout", "Are you sure you want to logout?", [
+      {
+        text: "Cancel",
+        style: "cancel",
+      },
+      {
+        text: "Logout",
+        style: "destructive",
+        onPress: async () => {
+          await logoutUser();
+          router.replace("/login");
+        },
+      },
+    ]);
   };
 
-  const handleLogout = () => {
-    Alert.alert(
-      "Logout",
-      "Are you sure you want to logout?",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Logout",
-          style: "destructive",
-          onPress: async () => {
-            await logoutUser();
-            router.replace("/login");
-          },
-        },
-      ]
+  const getBiometricNames = () => {
+    return (
+      biometricTypes
+        .map((type) => {
+          if (type === LocalAuthentication.AuthenticationType.FINGERPRINT) {
+            return "Fingerprint";
+          }
+
+          if (
+            type === LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION
+          ) {
+            return "Face Recognition";
+          }
+
+          if (type === LocalAuthentication.AuthenticationType.IRIS) {
+            return "Iris";
+          }
+
+          return null;
+        })
+        .filter(Boolean)
+        .join(", ") || "Not available"
     );
   };
 
@@ -61,7 +127,11 @@ const [biometricMessage, setBiometricMessage] = useState("");
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.card}>
         <Text style={styles.welcome}>Welcome Back!</Text>
 
@@ -74,15 +144,42 @@ const [biometricMessage, setBiometricMessage] = useState("");
         <Text style={styles.message}>
           You have successfully logged in to your account.
         </Text>
-
-        <TouchableOpacity
-          style={styles.button}
-          onPress={handleLogout}
-        >
-          <Text style={styles.buttonText}>Logout</Text>
-        </TouchableOpacity>
       </View>
-    </View>
+
+      <View style={styles.biometricCard}>
+        <Text style={styles.sectionTitle}>Biometric Authentication</Text>
+
+        <Text style={styles.info}>
+          Hardware Available: {biometricAvailable ? "Yes" : "No"}
+        </Text>
+
+        <Text style={styles.info}>
+          Biometric Enrolled: {biometricEnrolled ? "Yes" : "No"}
+        </Text>
+
+        <Text style={styles.info}>Supported Types: {getBiometricNames()}</Text>
+
+        <Text style={styles.info}>
+          Security Level: {securityLevel || "Not available"}
+        </Text>
+
+        <Text
+          style={[
+            styles.biometricMessage,
+            {
+              color:
+                biometricAvailable && biometricEnrolled ? "#15803D" : "#DC2626",
+            },
+          ]}
+        >
+          {biometricMessage}
+        </Text>
+      </View>
+
+      <TouchableOpacity style={styles.button} onPress={handleLogout}>
+        <Text style={styles.buttonText}>Logout</Text>
+      </TouchableOpacity>
+    </ScrollView>
   );
 }
 
@@ -90,6 +187,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#F5F5F5",
+  },
+
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
     padding: 22,
   },
@@ -134,6 +235,33 @@ const styles = StyleSheet.create({
     marginVertical: 25,
   },
 
+  biometricCard: {
+    backgroundColor: "white",
+    padding: 20,
+    borderRadius: 15,
+    marginTop: 20,
+    gap: 12,
+    elevation: 3,
+  },
+
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: "#111",
+    marginBottom: 5,
+  },
+
+  info: {
+    fontSize: 14,
+    color: "#444",
+  },
+
+  biometricMessage: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 5,
+  },
+
   button: {
     width: "100%",
     height: 55,
@@ -141,6 +269,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
+    marginTop: 25,
   },
 
   buttonText: {
