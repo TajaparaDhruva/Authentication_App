@@ -29,3 +29,31 @@ export const addScan = async (scanData) => {
     return false;
   }
 };
+
+export const deleteScan = async (id) => {
+  try {
+    const history = await getScanHistory();
+
+    const updatedHistory = history.filter(
+      (item) => item.id !== id
+    );
+
+    await AsyncStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify(updatedHistory)
+    );
+
+    return updatedHistory;
+  } catch (error) {
+    return [];
+  }
+};
+
+export const clearScanHistory = async () => {
+  try {
+    await AsyncStorage.removeItem(HISTORY_KEY);
+    return true;
+  } catch (error) {
+    return false;
+  }
+};
