@@ -7,6 +7,9 @@ export default function RootLayout() {
       <Stack.Screen name="login" />
       <Stack.Screen name="signUp" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="qr-scanner" />
+      <Stack.Screen name="scan-details" />
+      <Stack.Screen name="scan-history" />
     </Stack>
   );
 }

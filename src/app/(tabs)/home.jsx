@@ -317,7 +317,7 @@ useFocusEffect(
               </Text>
 
               <Text style={styles.detailValue}>
-                ₹25,000.00
+                ₹2,50,00,000.00
               </Text>
             </View>
 
