@@ -1,6 +1,22 @@
-import React, {useEffect,useState,useCallback,} from "react";
-import {View,Text,TouchableOpacity,StyleSheet,Alert,ActivityIndicator,ScrollView,Platform,} from "react-native";
+
+import React, {
+  useEffect,
+  useState,
+  useCallback,
+} from "react";
+
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  ScrollView,
+} from "react-native";
+
 import * as LocalAuthentication from "expo-local-authentication";
+
 import { router, useFocusEffect } from "expo-router";
 
 import {
@@ -8,17 +24,26 @@ import {
   logoutUser,
 } from "../utils/auth";
 
+import { getScanHistory } from "../utils/scanHistory";
+
 export default function Home() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
   const [biometricTypes, setBiometricTypes] = useState([]);
   const [securityLevel, setSecurityLevel] = useState("");
   const [biometricMessage, setBiometricMessage] = useState("");
+
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [authenticating, setAuthenticating] = useState(false);
 
+  // QR scan information
+  const [scanHistory, setScanHistory] = useState([]);
+  const [scanLoading, setScanLoading] = useState(true);
+
+  // Check logged-in user
   const checkUser = async () => {
     try {
       const loggedInUser = await getLoggedInUser();
@@ -35,6 +60,7 @@ export default function Home() {
     }
   };
 
+  // Check biometric support
   const checkBiometricSupport = async () => {
     try {
       const hasHardware =
@@ -81,19 +107,38 @@ export default function Home() {
     }
   };
 
-useFocusEffect(
-  useCallback(() => {
-    return () => {
-      setIsUnlocked(false);
-    };
-  }, [])
-);
+  // Load QR scan history
+  const loadScanHistory = async () => {
+    try {
+      setScanLoading(true);
+
+      const history = await getScanHistory();
+
+      setScanHistory(history);
+    } catch (error) {
+      setScanHistory([]);
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  // Refresh scan information whenever Home gets focus
+  useFocusEffect(
+    useCallback(() => {
+      loadScanHistory();
+
+      return () => {
+        setIsUnlocked(false);
+      };
+    }, [])
+  );
 
   useEffect(() => {
     checkUser();
     checkBiometricSupport();
   }, []);
 
+  // Get biometric names
   const getBiometricNames = () => {
     return biometricTypes
       .map((type) => {
@@ -124,6 +169,7 @@ useFocusEffect(
       .join(", ") || "Not available";
   };
 
+  // Unlock confidential data
   const handleUnlock = async () => {
     if (!biometricAvailable) {
       Alert.alert(
@@ -148,7 +194,6 @@ useFocusEffect(
         await LocalAuthentication.authenticateAsync({
           promptMessage: "Unlock your confidential data",
           cancelLabel: "Cancel",
-
           disableDeviceFallback: false,
         });
 
@@ -176,7 +221,7 @@ useFocusEffect(
         ) {
           Alert.alert(
             "Face ID Permission Missing",
-            "iOS requires the Face ID usage description in the native app. Face ID is not supported in Expo Go. You can test biometric authentication on Android."
+            "Face ID requires native iOS configuration and is not supported in Expo Go. You can test biometric authentication on Android."
           );
         } else {
           Alert.alert(
@@ -197,6 +242,7 @@ useFocusEffect(
     }
   };
 
+  // Lock confidential data
   const handleLock = () => {
     setIsUnlocked(false);
 
@@ -206,6 +252,7 @@ useFocusEffect(
     );
   };
 
+  // Logout
   const handleLogout = () => {
     Alert.alert(
       "Logout",
@@ -238,12 +285,18 @@ useFocusEffect(
     );
   }
 
+  // Last scanned QR code
+  const lastScan = scanHistory.length > 0
+    ? scanHistory[0]
+    : null;
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
+      {/* User Information */}
       <View style={styles.card}>
         <Text style={styles.welcome}>
           Welcome Back!
@@ -264,8 +317,45 @@ useFocusEffect(
         <Text style={styles.message}>
           You have successfully logged in to your account.
         </Text>
-      </View> 
+      </View>
 
+      {/* Biometric Information */}
+      <View style={styles.biometricCard}>
+        <Text style={styles.sectionTitle}>
+          Biometric Authentication
+        </Text>
+
+        <Text style={styles.info}>
+          Hardware: {biometricAvailable ? "Available" : "Not Available"}
+        </Text>
+
+        <Text style={styles.info}>
+          Enrollment: {biometricEnrolled ? "Enrolled" : "Not Enrolled"}
+        </Text>
+
+        <Text style={styles.info}>
+          Supported: {getBiometricNames()}
+        </Text>
+
+        <Text style={styles.info}>
+          Security Level: {securityLevel || "Unknown"}
+        </Text>
+
+        <Text
+          style={[
+            styles.biometricMessage,
+            {
+              color: biometricEnrolled
+                ? "#15803D"
+                : "#DC2626",
+            },
+          ]}
+        >
+          {biometricMessage}
+        </Text>
+      </View>
+
+      {/* Confidential Data */}
       <View style={styles.dataCard}>
         <View style={styles.dataHeader}>
           <Text style={styles.sectionTitle}>
@@ -286,9 +376,7 @@ useFocusEffect(
 
         {!isUnlocked ? (
           <View style={styles.lockedBox}>
-            <Text style={styles.lockIcon}>
-              🔒
-            </Text>
+            <Text style={styles.lockIcon}>🔒</Text>
 
             <Text style={styles.lockedTitle}>
               Your Data is Protected
@@ -369,6 +457,79 @@ useFocusEffect(
         )}
       </View>
 
+      {/* QR Scanner Section */}
+      <View style={styles.qrCard}>
+        <Text style={styles.sectionTitle}>
+          QR Code Scanner
+        </Text>
+
+        <Text style={styles.qrDescription}>
+          Scan QR codes and manage your scanned information.
+        </Text>
+
+        <View style={styles.countBox}>
+          <Text style={styles.countNumber}>
+            {scanLoading ? "..." : scanHistory.length}
+          </Text>
+
+          <Text style={styles.countLabel}>
+            Total QR Codes Scanned
+          </Text>
+        </View>
+
+        {/* Last Scanned Information */}
+        <Text style={styles.lastScanTitle}>
+          Last Scanned QR Code
+        </Text>
+
+        {scanLoading ? (
+          <ActivityIndicator color="#111" />
+        ) : lastScan ? (
+          <View style={styles.lastScanBox}>
+            <Text style={styles.lastScanType}>
+              {lastScan.type}
+            </Text>
+
+            <Text
+              style={styles.lastScanContent}
+              numberOfLines={2}
+            >
+              {lastScan.content}
+            </Text>
+
+            <Text style={styles.lastScanDate}>
+              {new Date(lastScan.scannedAt).toLocaleString()}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.lastScanBox}>
+            <Text style={styles.emptyText}>
+              No QR codes scanned yet.
+            </Text>
+          </View>
+        )}
+
+        {/* QR Navigation Buttons */}
+        <TouchableOpacity
+          style={styles.scanButton}
+          onPress={() => router.push("/(tabs)/qr-scanner")}
+        >
+          <Text style={styles.buttonText}>
+            Scan QR Code
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.historyButton}
+          onPress={() => router.push("/(tabs)/scan-history")}
+        >
+          <Text style={styles.historyButtonText}>
+            View Scan History
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Logout */}
       <TouchableOpacity
         style={styles.logoutButton}
         onPress={handleLogout}
@@ -390,6 +551,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     padding: 22,
+    paddingBottom: 35,
   },
 
   card: {
@@ -456,12 +618,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     marginTop: 5,
-  },
-
-  iosNote: {
-    fontSize: 12,
-    color: "#777",
-    lineHeight: 19,
   },
 
   dataCard: {
@@ -548,6 +704,105 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginTop: 20,
+  },
+
+  // QR Scanner Styles
+  qrCard: {
+    backgroundColor: "white",
+    padding: 20,
+    borderRadius: 15,
+    marginTop: 20,
+    elevation: 3,
+  },
+
+  qrDescription: {
+    fontSize: 14,
+    color: "#777",
+    marginTop: 8,
+    lineHeight: 21,
+  },
+
+  countBox: {
+    backgroundColor: "#F5F5F5",
+    padding: 20,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 20,
+  },
+
+  countNumber: {
+    fontSize: 35,
+    fontWeight: "800",
+    color: "#111",
+  },
+
+  countLabel: {
+    fontSize: 13,
+    color: "#777",
+    marginTop: 5,
+  },
+
+  lastScanTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#111",
+    marginTop: 22,
+    marginBottom: 10,
+  },
+
+  lastScanBox: {
+    backgroundColor: "#F5F5F5",
+    padding: 15,
+    borderRadius: 12,
+  },
+
+  lastScanType: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#111",
+  },
+
+  lastScanContent: {
+    fontSize: 14,
+    color: "#555",
+    marginTop: 8,
+    lineHeight: 21,
+  },
+
+  lastScanDate: {
+    fontSize: 12,
+    color: "#888",
+    marginTop: 10,
+  },
+
+  emptyText: {
+    fontSize: 14,
+    color: "#888",
+    textAlign: "center",
+  },
+
+  scanButton: {
+    height: 55,
+    backgroundColor: "#111",
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 20,
+  },
+
+  historyButton: {
+    height: 55,
+    backgroundColor: "#E5E5E5",
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 12,
+  },
+
+  historyButtonText: {
+    color: "#111",
+    fontSize: 16,
+    fontWeight: "700",
   },
 
   logoutButton: {
