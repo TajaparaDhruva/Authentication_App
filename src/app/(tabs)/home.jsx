@@ -29,21 +29,16 @@ import { getScanHistory } from "../utils/scanHistory";
 export default function Home() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
   const [biometricTypes, setBiometricTypes] = useState([]);
   const [securityLevel, setSecurityLevel] = useState("");
   const [biometricMessage, setBiometricMessage] = useState("");
-
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [authenticating, setAuthenticating] = useState(false);
-
-  // QR scan information
   const [scanHistory, setScanHistory] = useState([]);
   const [scanLoading, setScanLoading] = useState(true);
 
-  // Check logged-in user
   const checkUser = async () => {
     try {
       const loggedInUser = await getLoggedInUser();
@@ -60,7 +55,6 @@ export default function Home() {
     }
   };
 
-  // Check biometric support
   const checkBiometricSupport = async () => {
     try {
       const hasHardware =
@@ -107,7 +101,6 @@ export default function Home() {
     }
   };
 
-  // Load QR scan history
   const loadScanHistory = async () => {
     try {
       setScanLoading(true);
@@ -122,7 +115,6 @@ export default function Home() {
     }
   };
 
-  // Refresh scan information whenever Home gets focus
   useFocusEffect(
     useCallback(() => {
       loadScanHistory();
@@ -138,7 +130,6 @@ export default function Home() {
     checkBiometricSupport();
   }, []);
 
-  // Get biometric names
   const getBiometricNames = () => {
     return biometricTypes
       .map((type) => {
@@ -169,7 +160,6 @@ export default function Home() {
       .join(", ") || "Not available";
   };
 
-  // Unlock confidential data
   const handleUnlock = async () => {
     if (!biometricAvailable) {
       Alert.alert(
@@ -242,7 +232,6 @@ export default function Home() {
     }
   };
 
-  // Lock confidential data
   const handleLock = () => {
     setIsUnlocked(false);
 
@@ -252,7 +241,6 @@ export default function Home() {
     );
   };
 
-  // Logout
   const handleLogout = () => {
     Alert.alert(
       "Logout",
@@ -285,7 +273,6 @@ export default function Home() {
     );
   }
 
-  // Last scanned QR code
   const lastScan = scanHistory.length > 0
     ? scanHistory[0]
     : null;
@@ -319,43 +306,7 @@ export default function Home() {
         </Text>
       </View>
 
-      {/* Biometric Information */}
-      <View style={styles.biometricCard}>
-        <Text style={styles.sectionTitle}>
-          Biometric Authentication
-        </Text>
 
-        <Text style={styles.info}>
-          Hardware: {biometricAvailable ? "Available" : "Not Available"}
-        </Text>
-
-        <Text style={styles.info}>
-          Enrollment: {biometricEnrolled ? "Enrolled" : "Not Enrolled"}
-        </Text>
-
-        <Text style={styles.info}>
-          Supported: {getBiometricNames()}
-        </Text>
-
-        <Text style={styles.info}>
-          Security Level: {securityLevel || "Unknown"}
-        </Text>
-
-        <Text
-          style={[
-            styles.biometricMessage,
-            {
-              color: biometricEnrolled
-                ? "#15803D"
-                : "#DC2626",
-            },
-          ]}
-        >
-          {biometricMessage}
-        </Text>
-      </View>
-
-      {/* Confidential Data */}
       <View style={styles.dataCard}>
         <View style={styles.dataHeader}>
           <Text style={styles.sectionTitle}>
