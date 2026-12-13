@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 
-import * as Contacts from 'expo-contacts';
+import * as Contacts from "expo-contacts/legacy";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = 'emergencyContacts';
@@ -37,48 +37,70 @@ export default function EmergencyContacts() {
     }
   };
 
-  const loadDeviceContacts = async () => {
-    try {
-      setLoading(true);
 
-      const permission = await Contacts.requestPermissionsAsync();
+const loadDeviceContacts = async () => {
+  try {
+    setLoading(true);
 
-      if (!permission.granted) {
-        Alert.alert(
-          'Permission Required',
-          'Please allow contact access to select emergency contacts.'
-        );
-        return;
-      }
+    // Request contact permission
+    const permission = await Contacts.requestPermissionsAsync();
 
-      const result = await Contacts.getContactsAsync({
-        fields: [
-          Contacts.Fields.Name,
-          Contacts.Fields.PhoneNumbers,
-        ],
-        pageSize: 1000,
-      });
+    console.log("Contact Permission:", permission);
 
-      const contacts = result.data
-        .filter(
-          contact =>
-            contact.name &&
-            contact.phoneNumbers &&
-            contact.phoneNumbers.length > 0
-        )
-        .map(contact => ({
-          id: contact.id,
-          name: contact.name,
-          phoneNumber: contact.phoneNumbers[0].number,
-        }));
-
-      setDeviceContacts(contacts);
-    } catch (error) {
-      Alert.alert('Error', 'Unable to access device contacts.');
-    } finally {
-      setLoading(false);
+    if (permission.status !== "granted") {
+      Alert.alert(
+        "Permission Required",
+        "Please allow Contacts access from iPhone Settings > Expo Go > Contacts."
+      );
+      return;
     }
-  };
+
+    // Get contacts from phone
+    const result = await Contacts.getContactsAsync({
+      fields: [
+        Contacts.Fields.Name,
+        Contacts.Fields.PhoneNumbers,
+      ],
+      pageSize: 1000,
+    });
+
+    console.log("Contacts Result:", result);
+
+    // Filter contacts having phone numbers
+    const contacts = result.data
+      .filter(contact =>
+        contact.name &&
+        contact.phoneNumbers &&
+        contact.phoneNumbers.length > 0
+      )
+      .map(contact => ({
+        id: contact.id,
+        name: contact.name,
+        phoneNumber: contact.phoneNumbers[0].number,
+      }));
+
+    setDeviceContacts(contacts);
+
+    if (contacts.length === 0) {
+      Alert.alert(
+        "No Contacts Found",
+        "No contacts with phone numbers were found."
+      );
+    }
+
+  } catch (error) {
+    console.log("CONTACT ERROR:", error);
+
+    Alert.alert(
+      "Contact Error",
+      error.message || "Unable to access device contacts."
+    );
+
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const toggleContact = contact => {
     const alreadySelected = selectedContacts.some(

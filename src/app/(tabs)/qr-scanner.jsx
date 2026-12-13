@@ -13,7 +13,7 @@ import {
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 
-import { addScan } from "../utils/scanHistory";
+import { addScan } from "../../utils/scanHistory";
 
 export default function QRScanner() {
   const [permission, requestPermission] = useCameraPermissions();

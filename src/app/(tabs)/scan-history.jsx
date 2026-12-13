@@ -17,7 +17,7 @@ import {
   getScanHistory,
   deleteScan,
   clearScanHistory,
-} from "../utils/scanHistory";
+} from "../../utils/scanHistory";
 
 export default function ScanHistory() {
   const [history, setHistory] = useState([]);

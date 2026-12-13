@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import  {View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator,} from "react-native";
 
 import { router } from "expo-router";
-import { signupUser } from "./utils/auth";
+import { signupUser } from "../utils/auth";
 
 export default function Signup() {
   const [name, setName] = useState("");
